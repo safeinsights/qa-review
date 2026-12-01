@@ -270,8 +270,13 @@ export async function runCommand(opts: Record<string, string>, baseVars: Vars): 
             }
             console.log(`\nok: ${result.ok} | category: ${result.failureCategory ?? '-'}`)
             console.log(`cleanup ok: ${result.cleanup.ok}`)
-            if (!result.cleanup.ok && result.cleanup.statuses) {
-                console.log(`cleanup statuses: ${JSON.stringify(result.cleanup.statuses)}`)
+            if (!result.cleanup.ok) {
+                if (result.cleanup.statuses) {
+                    console.log(`cleanup statuses: ${JSON.stringify(result.cleanup.statuses)}`)
+                }
+                if (result.cleanup.errors) {
+                    console.log(`cleanup errors: ${JSON.stringify(result.cleanup.errors)}`)
+                }
             }
             console.log(`report: ${result.bundleDir}/report.html`)
         }

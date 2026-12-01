@@ -1,3 +1,4 @@
+import type { CleanupResult } from '@/engine/cleanup'
 import type { ConsoleLine } from '@/engine/screencast-codec'
 
 // One captured browser-console line (re-exported so run/recorder/GUI import it
@@ -100,13 +101,7 @@ export interface RunResult {
     failureCategory?: FailureCategory
     steps: StepEvent[]
     bundleDir: string // absolute path to the result bundle folder
-    cleanup: {
-        ok: boolean
-        deleted: string[]
-        failed: string[]
-        error?: string
-        statuses?: Record<string, number>
-    }
+    cleanup: CleanupResult
     env: string
     role: Role
     mode: RunMode
