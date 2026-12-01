@@ -11,6 +11,7 @@ import {
     ORG_FOR_ROLE,
     signInWithTotp,
 } from '../engine/flows/signup'
+import { DATA_ORGS } from '../engine/flows/study'
 import type { Inbox, Message } from '../engine/mailtm'
 import {
     activeDomain,
@@ -50,7 +51,7 @@ import type { RunContext, Suite } from './types'
 // account (OTTER-788): the invitee verifies a code Clerk emails to that address, after
 // which Settings lists both addresses and the second one signs in to the same account.
 
-const DP_ORG = 'Openstax'
+const DP_ORG = DATA_ORGS[ORG_FOR_ROLE.reviewer]
 
 // The studies table's empty-state copy, one sentence per audience. Each is unique to its
 // audience, so seeing it also proves which audience the table rendered for.
@@ -400,7 +401,7 @@ export const newUserSignupFlowsSuite: Suite = {
                     })
                     await page
                         .getByRole('heading', {
-                            name: new RegExp(`You.{0,3}ve been invited to join ${DP_ORG}`),
+                            name: new RegExp(`You.{0,3}ve been invited to join ${DP_ORG}`, 'i'),
                         })
                         .waitFor(VISIBLE)
                     await expect(
