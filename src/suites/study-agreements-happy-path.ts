@@ -31,9 +31,9 @@ import type { RunContext, Step, Suite } from './types'
 const RESEARCHER_ORG = 'agreements'
 const RESEARCHER_ORG_NAME = 'Agreements Lab'
 const REVIEWER_ORG = 'openstax'
-const REVIEWER_ORG_NAME = DATA_ORGS[REVIEWER_ORG]
-// Agreements Lab has more than one member, and the first PI option is a real person.
-const PRINCIPAL_INVESTIGATOR = 'QA Researcher'
+// Matched case-insensitively: the org's display name is data, and it differs per env
+// (QA shows "OpenStax", staging "Openstax").
+const REVIEWER_ORG_NAME = new RegExp(`^${DATA_ORGS[REVIEWER_ORG]}$`, 'i')
 
 function studyId(ctx: RunContext): string {
     return ctx.state.studyId as string
@@ -144,8 +144,9 @@ const reviewerAcknowledgementSteps: Step[] = [
     },
 ]
 
-// SI Admin → Legal → Study Agreement. The upload modal is a cascade: each select
-// stays disabled until the one above it loads, and the Study list holds only
+// SI Admin → Legal → Study Agreement. The upload modal is a cascade: Research Lab is not
+// even rendered until a Data Partner is chosen, each select stays disabled until the
+// one above it loads, and the Study list holds only
 // approved studies with no agreement yet — so our study appearing in it at all is
 // itself a check that the gate is still open for it.
 async function publishStudyAgreement(ctx: RunContext): Promise<void> {
@@ -186,7 +187,7 @@ async function publishStudyAgreement(ctx: RunContext): Promise<void> {
 
 // Mantine Selects: the textbox opens a portal listbox. Scoped to the upload dialog for
 // the textbox, but the options live outside it, so they are matched page-wide.
-async function pickOption(ctx: RunContext, label: string, option: string): Promise<void> {
+async function pickOption(ctx: RunContext, label: string, option: string | RegExp): Promise<void> {
     const upload = ctx.page.getByRole('dialog', { name: UPLOAD_AGREEMENT })
     const select = upload.getByRole('combobox', { name: label, exact: true })
     await select.click()
@@ -227,7 +228,6 @@ export const studyAgreementsHappyPathSuite: Suite = {
     roles: ['researcher'],
     steps: studyLifecycleSteps({
         researcherOrg: RESEARCHER_ORG,
-        principalInvestigator: PRINCIPAL_INVESTIGATOR,
         afterProposalApproval: agreementSteps,
         afterResearcherReturns: researcherAcknowledgementSteps,
         onCodeStepReached: gateClearedSteps,

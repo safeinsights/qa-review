@@ -14,7 +14,6 @@ import {
     fitStudyTitle,
     generateStudyContent,
     openProposalDashboard,
-    piSelect,
     type StudyContent,
     submitProposal,
 } from '../engine/flows/study'
@@ -249,9 +248,6 @@ export interface StudyLifecycleOptions {
     // whether the study needs a Study Agreement at all, which is why a variant suite
     // swaps it rather than the Data Partner.
     researcherOrg: string
-    // Replaces fillProposal's first-option PI pick. A lab with more than one member
-    // lists them all, and the first can be a real person rather than the QA account.
-    principalInvestigator?: string
     // Run between the reviewer's proposal approval and the researcher's return to the
     // study — the one point where a Study Agreement can gate the flow.
     afterProposalApproval?: Step[]
@@ -276,7 +272,6 @@ export interface StudyLifecycleOptions {
 // the study it leaves behind.
 export function proposalSubmissionSteps(
     researcherOrg: string,
-    principalInvestigator?: string,
     opts: { keepStudy?: boolean } = {}
 ): Step[] {
     return [
@@ -328,13 +323,6 @@ export function proposalSubmissionSteps(
             run: ctx =>
                 ctx.step(async () => {
                     await fillProposal(ctx.page, content(ctx))
-                    if (principalInvestigator) {
-                        await piSelect(ctx.page).click()
-                        await ctx.page
-                            .getByRole('option', { name: principalInvestigator, exact: true })
-                            .click()
-                        await expect(piSelect(ctx.page)).toHaveValue(principalInvestigator)
-                    }
                 }),
         },
         {
@@ -361,7 +349,7 @@ export function proposalSubmissionSteps(
 export function studyLifecycleSteps(opts: StudyLifecycleOptions): Step[] {
     const RESEARCHER_ORG = opts.researcherOrg
     const throughCodeStep: Step[] = [
-        ...proposalSubmissionSteps(RESEARCHER_ORG, opts.principalInvestigator, {
+        ...proposalSubmissionSteps(RESEARCHER_ORG, {
             keepStudy: opts.keepStudy,
         }),
         // ---- Reviewer: approve the proposal (gates the code-upload surface) ----

@@ -1,5 +1,5 @@
 import { faker } from '@faker-js/faker'
-import type { Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { loginAs } from '../auth'
 import type { EnvConfig } from '../types'
 import { clickUntil } from './interactions'
@@ -245,6 +245,8 @@ export async function completeSetupAndCaptureId(
 
 // Step 2: fill the proposal form (dataset, the three Lexical fields, PI). The title is
 // NOT here — completeSetupAndCaptureId sets it on Step 1.
+// The PI is the first listed option. Picked ONCE — Mantine's Select deselects on a click
+// of the already-selected option, so a second pick would leave the field empty.
 export async function fillProposal(page: Page, content: StudyContent): Promise<void> {
     // OTTER-803 (#1079) briefly moved the dataset picker to Step 1; management-app #1089
     // moved it back here, so picking it on Step 1 times out on a label that is gone.
@@ -257,6 +259,7 @@ export async function fillProposal(page: Page, content: StudyContent): Promise<v
     await fillLexical(page, 'Impact', content.impact)
     await piSelect(page).click()
     await page.getByRole('option').first().click()
+    await expect(piSelect(page)).not.toHaveValue('')
 }
 
 // By label, not by role: a combobox since the Nov 12 2026 QA release, a textbox on
