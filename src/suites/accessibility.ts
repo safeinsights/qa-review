@@ -8,6 +8,7 @@ import {
     scanCurrentPage,
     scanPage,
 } from '../engine/flows/accessibility'
+import { AGREEMENT_LEGAL_TAB, STUDY_AGREEMENT, UPLOAD_AGREEMENT } from '../engine/flows/agreements'
 import { clickUntil } from '../engine/flows/interactions'
 import { DEFAULT_RESEARCHER_ORG } from '../engine/flows/study'
 import type { Role } from '../engine/types'
@@ -198,9 +199,10 @@ const byName = (name: string | RegExp) => (page: Page) =>
         .getByRole('button', { name, exact: typeof name === 'string' })
         .first()
 
-const clickTab = (name: string) => async (page: Page) => {
-    const tab = page.getByRole('tab', { name, exact: true })
-    await clickUntil(tab, page.getByRole('tab', { name, exact: true, selected: true }))
+const clickTab = (name: string | RegExp) => async (page: Page) => {
+    const exact = typeof name === 'string'
+    const tab = page.getByRole('tab', { name, exact })
+    await clickUntil(tab, page.getByRole('tab', { name, exact, selected: true }))
 }
 
 function signInStep(role: Role): Step {
@@ -310,14 +312,19 @@ export const accessibilitySuite: Suite = {
             byName('Add new organization')
         ),
         scanStep('Scan admin: SafeInsights legal', SI_LEGAL),
-        ...['Privacy Notice', 'DOPA', 'ROPA', 'Study Agreement'].map(tab =>
+        ...['Privacy Notice', 'DOPA', 'ROPA'].map(tab =>
             stateStep(`Scan admin: SafeInsights legal, ${tab} tab`, SI_LEGAL, clickTab(tab))
+        ),
+        stateStep(
+            `Scan admin: SafeInsights legal, ${STUDY_AGREEMENT} tab`,
+            SI_LEGAL,
+            clickTab(AGREEMENT_LEGAL_TAB)
         ),
         dialogStep(
             'Scan admin: upload signed study agreement dialog',
             SI_LEGAL,
-            byName('Upload a signed Study Agreement'),
-            clickTab('Study Agreement')
+            byName(UPLOAD_AGREEMENT),
+            clickTab(AGREEMENT_LEGAL_TAB)
         ),
         scanStep('Scan admin: support', '/support'),
         conformanceStep,

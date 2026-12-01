@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { expect } from '@playwright/test'
+import { AGREEMENT_GATE_COPY } from '../engine/flows/agreements'
 import {
     DATA_ORG_SETTING,
     DATA_ORGS,
@@ -36,9 +37,7 @@ const MAIN_FILE = 'main.r'
 // Openstax Lab is a Test Lab under Openstax, so its studies to Openstax skip the
 // Study Agreement gate. Whether that holds for another partner is not known, and a
 // gated study cannot submit code, so the suite names the gate instead of timing out
-// on a Submit dialog that never opens. Singular since management-app 1e6718e (Nov 13
-// 2026); the plural is kept for releases before it.
-const AGREEMENT_GATE_COPY = /Study Agreements? (is|are) being prepared/i
+// on a Submit dialog that never opens.
 
 function studyId(ctx: RunContext): string {
     return ctx.state.studyId as string

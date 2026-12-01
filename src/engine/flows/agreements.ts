@@ -1,6 +1,14 @@
 import { expect, type Page } from '@playwright/test'
 import { checkpoint } from './accessibility'
 
+// management-app 1e6718e (Nov 13 2026) made the admin, test-lab and email copy say "Study
+// Agreement" in the singular. The patterns also accept the plural, so a suite still passes
+// against an env on a release from before that commit.
+export const STUDY_AGREEMENT = 'Study Agreement'
+export const AGREEMENT_GATE_COPY = /Study Agreements? (is|are) being prepared/i
+export const AGREEMENT_LEGAL_TAB = /^Study Agreements?$/
+export const UPLOAD_AGREEMENT = /^Upload (a )?signed study agreement$/i
+
 // Study and org agreements raise the same modal over the page (it intercepts every
 // click beneath it): a link to the agreement, an acknowledgement box, and a Continue
 // that stays disabled until the box is ticked — asserted both ways, so a Continue that

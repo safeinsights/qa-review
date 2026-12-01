@@ -1,6 +1,12 @@
 import { expect } from '@playwright/test'
 import { checkpoint } from '../engine/flows/accessibility'
-import { acknowledgeAgreement } from '../engine/flows/agreements'
+import {
+    AGREEMENT_GATE_COPY,
+    AGREEMENT_LEGAL_TAB,
+    acknowledgeAgreement,
+    STUDY_AGREEMENT,
+    UPLOAD_AGREEMENT,
+} from '../engine/flows/agreements'
 import { clickUntil } from '../engine/flows/interactions'
 import { DATA_ORGS, type StudyContent } from '../engine/flows/study'
 import { studyLifecycleSteps } from './study-happy-path'
@@ -28,12 +34,6 @@ const REVIEWER_ORG = 'openstax'
 const REVIEWER_ORG_NAME = DATA_ORGS[REVIEWER_ORG]
 // Agreements Lab has more than one member, and the first PI option is a real person.
 const PRINCIPAL_INVESTIGATOR = 'QA Researcher'
-
-// management-app 1e6718e (Nov 13 2026) made the admin, test-lab and email copy say
-// "Study Agreement" in the singular; every selector below follows that wording.
-const AGREEMENT_GATE_COPY = 'Study Agreement is being prepared'
-const LEGAL_TAB = 'Study Agreement'
-const UPLOAD_AGREEMENT = 'Upload a signed Study Agreement'
 
 function studyId(ctx: RunContext): string {
     return ctx.state.studyId as string
@@ -94,8 +94,6 @@ const agreementSteps: Step[] = [
 
 // Publishing does not by itself unblock either side: each party's first visit to the
 // study afterwards raises a "Study Agreement" modal that they must acknowledge.
-const STUDY_AGREEMENT = 'Study Agreement'
-
 const researcherAcknowledgementSteps: Step[] = [
     {
         // On /submitted, the first study page the researcher opens after publication: the
@@ -156,7 +154,7 @@ async function publishStudyAgreement(ctx: RunContext): Promise<void> {
     // Both controls are server-rendered: a click before hydration is swallowed (the
     // tab stays on Terms of Service), so each is re-driven until its target renders.
     await clickUntil(
-        page.getByRole('tab', { name: LEGAL_TAB, exact: true }),
+        page.getByRole('tab', { name: AGREEMENT_LEGAL_TAB }),
         page.getByRole('button', { name: UPLOAD_AGREEMENT })
     )
     const upload = page.getByRole('dialog', { name: UPLOAD_AGREEMENT })
