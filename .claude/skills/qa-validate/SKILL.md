@@ -630,7 +630,8 @@ When the user presses **Validated** / **Rejected** (or asks you in the session):
 6. **Clean up** anything you created (studies/users) — see "Cleaning up" below.
 
 ## Cleaning up created users/studies (you have everything you need — don't get stuck)
-Delete every user/study you created. `qar cleanup` needs a **Clerk session JWT** via
+Delete every user/study you created, and revoke every invite you sent that is still
+open. `qar cleanup` needs a **Clerk session JWT** via
 `--token` (the QA delete endpoints require an **admin** Bearer token; a cookie does
 NOT work). You do NOT need the user to supply it — read it from the streamed browser
 while it's logged in as **admin**:
@@ -647,10 +648,12 @@ while it's logged in as **admin**:
    (Clerk hydrates a beat after login — if it saves an empty string, wait ~1s and
    retry.) The token lasts about a minute, so read it just before step 3.
 3. **Delete**, passing that file:
-   `qar cleanup --env <env> --token-file .tmp/admin-token.json --studies <ids> --users <ids>`
+   `qar cleanup --env <env> --token-file .tmp/admin-token.json --studies <ids> --users <ids> --invites <ids|emails>`
    then delete the token file. (`--pr <n>` instead of `--env` for a PR target. Omit
-   whichever of `--studies`/`--users` you don't need; a user can be named by id or
-   email.) A malformed id is refused before anything is sent. It reports per-id
+   whichever of `--studies`/`--users`/`--invites` you don't need; a user or an invite
+   can be named by id or email.) Deleting a user does NOT revoke its open invites,
+   and an invite nobody accepted has no user at all: pass each `qar invite` address
+   to `--invites`, which revokes every open invite to it in every org. A malformed id is refused before anything is sent. It reports per-id
    JSON; the route's own 404 counts as already-gone (success). Any other failure
    carries the server's reason in `errors`:
    - **401**: the token is missing or expired. Save a fresh one and re-run.

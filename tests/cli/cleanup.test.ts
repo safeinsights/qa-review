@@ -68,6 +68,28 @@ describe('cleanupCommand', () => {
         expect(fetchMock).not.toHaveBeenCalled()
     })
 
+    it('names a malformed invite too', async () => {
+        const fetchMock = stubFetch(404, { error: 'not found' })
+        await expect(cleanupCommand({ token: 't', invites: 'nope' }, VARS)).rejects.toThrow(
+            /invite "nope"/
+        )
+        expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('revokes invites given on their own', async () => {
+        const fetchMock = stubFetch(200, { deleted: [] })
+        const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+
+        await cleanupCommand({ token: 't', invites: 'qa-invite-1@qa.safeinsights.org' }, VARS)
+
+        expect(fetchMock).toHaveBeenCalledWith(
+            'https://app.qa.example.org/api/qa/invites/qa-invite-1%40qa.safeinsights.org',
+            expect.objectContaining({ method: 'DELETE' })
+        )
+        expect(process.exitCode).toBeUndefined()
+        log.mockRestore()
+    })
+
     it('refuses a call with no ids', async () => {
         await expect(cleanupCommand({ token: 't' }, VARS)).rejects.toThrow(/Nothing to delete/)
     })

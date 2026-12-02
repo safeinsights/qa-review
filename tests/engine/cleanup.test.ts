@@ -87,6 +87,35 @@ describe('CleanupClient', () => {
         )
     })
 
+    // Deleting a user leaves its open invites behind, so they are revoked after the users.
+    it('revokes invites by encoded id or email after studies and users', async () => {
+        const ok = { status: 200, body: {} }
+        const fetchImpl = fakeFetch({
+            '/api/qa/studies/s1': ok,
+            '/api/qa/users/u1': ok,
+            '/api/qa/invites/qa-a%2B1%40x.org': ok,
+            '/api/qa/invites/i1': notFound('open invite i1'),
+        })
+        const client = new CleanupClient('https://qa.example.com', 't', fetchImpl)
+        client.trackInvite('qa-a+1@x.org')
+        client.trackUser('u1')
+        client.trackInvite('i1')
+        client.trackStudy('s1')
+
+        const result = await client.run()
+
+        expect(client.hasTracked).toBe(true)
+        expect(result.ok).toBe(true)
+        expect(fetchImpl.mock.calls.map(c => c[0] as string)).toEqual([
+            'https://qa.example.com/api/qa/studies/s1',
+            'https://qa.example.com/api/qa/users/u1',
+            'https://qa.example.com/api/qa/invites/qa-a%2B1%40x.org',
+            'https://qa.example.com/api/qa/invites/i1',
+        ])
+        expect(result.deleted).toContain('invite:qa-a+1@x.org')
+        expect(result.deleted).toContain('invite:i1')
+    })
+
     it('records a failure with the reason (does not throw) when fetch rejects', async () => {
         const fetchImpl = vi.fn(async () => {
             throw new Error('ECONNREFUSED')
@@ -212,6 +241,13 @@ describe('parseIdList', () => {
             'qa-invite-1@qa.safeinsights.org',
         ])
         expect(parseIdList('qa-invite-1@qa.safeinsights.org', 'study').invalid).toHaveLength(1)
+    })
+
+    it('accepts a UUID or an email for an invite', () => {
+        expect(parseIdList(`${A},qa-invite-1@qa.safeinsights.org,nope`, 'invite')).toEqual({
+            ids: [A, 'qa-invite-1@qa.safeinsights.org'],
+            invalid: ['nope'],
+        })
     })
 
     it('returns nothing for an absent or empty list', () => {

@@ -25,10 +25,11 @@ interface DeleteOutcome {
 // every org that account touches). Our shared admin account is an SI admin, so it
 // passes unconditionally. (A cookie does NOT work: the auth step only reads the
 // Bearer header.) Studies are deleted before users because a study's owner FK
-// references the user.
+// references the user. Invites go last: deleting a user leaves its open invites behind.
 export class CleanupClient {
     private studies: string[] = []
     private users: string[] = []
+    private invites: string[] = []
 
     constructor(
         private baseURL: string,
@@ -44,8 +45,13 @@ export class CleanupClient {
         this.users.push(id)
     }
 
+    // An id revokes that invite; an email revokes every open invite to it, in every org.
+    trackInvite(idOrEmail: string) {
+        this.invites.push(idOrEmail)
+    }
+
     get hasTracked(): boolean {
-        return this.studies.length > 0 || this.users.length > 0
+        return this.studies.length > 0 || this.users.length > 0 || this.invites.length > 0
     }
 
     setToken(token: string) {
@@ -105,6 +111,10 @@ export class CleanupClient {
                 key: `user:${id}`,
                 path: `/api/qa/users/${encodeURIComponent(id)}`,
             })),
+            ...this.invites.map(id => ({
+                key: `invite:${id}`,
+                path: `/api/qa/invites/${encodeURIComponent(id)}`,
+            })),
         ]
         for (const { key, path } of targets) {
             const outcome = await this.del(path)
@@ -132,14 +142,15 @@ export interface ParsedIds {
 
 // Splits a comma list, trimming each entry. The server answers a malformed id with
 // the same JSON 404 as a deleted one, so a typo would read as "deleted": reject it
-// here instead. Studies take a UUID; users a UUID or an email (the route accepts both).
-export function parseIdList(raw: string | undefined, kind: 'study' | 'user'): ParsedIds {
+// here instead. Studies take a UUID; users and invites a UUID or an email (their routes
+// accept both).
+export function parseIdList(raw: string | undefined, kind: 'study' | 'user' | 'invite'): ParsedIds {
     const ids: string[] = []
     const invalid: string[] = []
     for (const entry of (raw ?? '').split(',')) {
         const id = entry.trim()
         if (!id) continue
-        const valid = UUID_RE.test(id) || (kind === 'user' && EMAIL_RE.test(id))
+        const valid = UUID_RE.test(id) || (kind !== 'study' && EMAIL_RE.test(id))
         ;(valid ? ids : invalid).push(id)
     }
     return { ids, invalid }
