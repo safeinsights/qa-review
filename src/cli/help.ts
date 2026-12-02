@@ -1,6 +1,6 @@
 interface CommandHelp {
     name: string
-    // Also the list of flags the command accepts: `qar` refuses any other (see acceptedFlags).
+    // Also the list of flags the command accepts: `qar` refuses any other (see unknownFlagsMessage).
     usage: string
     summary: string
     details?: string
@@ -470,51 +470,63 @@ export function topLevelHelp(): string {
     ].join('\n')
 }
 
+// Widened back to CommandHelp: `as const` on COMMANDS keeps the names as literals
+// (which is what CommandName needs), but it also drops `details` and `hiddenFlags`
+// from the entries that omit them, so the union has no such properties to read.
+const findCommand = (name: string): CommandHelp | undefined => COMMANDS.find(c => c.name === name)
+
 // `qar <command> --help` — usage line plus any caveats worth knowing before running.
 export function commandHelp(name: string): string | null {
-    // Widened back to CommandHelp: `as const` on COMMANDS keeps the names as literals
-    // (which is what CommandName needs), but it also drops `details` from the entries
-    // that omit it, so the union has no such property to read below.
-    const command: CommandHelp | undefined = COMMANDS.find(c => c.name === name)
+    const command = findCommand(name)
     if (!command) return null
     const parts = [command.summary, '', `Usage: ${command.usage}`]
     if (command.details) parts.push('', command.details)
     return parts.join('\n')
 }
 
-const findCommand = (name: string): CommandHelp | undefined => COMMANDS.find(c => c.name === name)
-
 const usageFlags = (command: CommandHelp): string[] => [
     ...new Set([...command.usage.matchAll(/--([a-z][a-z0-9-]*)/g)].map(m => m[1])),
 ]
 
-// The flags a command takes: those its usage names, its hiddenFlags, and the global
-// --help. Reading them from usage keeps one list, so a flag cannot work while
-// --help leaves it out.
-export function acceptedFlags(name: string): string[] | null {
-    const command = findCommand(name)
-    if (!command) return null
-    return [...usageFlags(command), ...(command.hiddenFlags ?? []), 'help']
-}
-
 // Every flag reaches its command as a key in a flat map, so a misspelt or misplaced
 // one (`--studys`, `session-login --env staging`) used to be dropped without a word
-// and the command ran without it. Returns null when every flag is accepted, and for
-// an unknown command, which has its own message.
-export function unknownFlagsMessage(name: string, given: string[]): string | null {
+// and the command ran without it. A command takes the flags its usage names, its
+// hiddenFlags and the global --help; reading them from usage keeps one list, so a
+// flag cannot work while --help leaves it out. `stray` is what parseArgs skipped as
+// not a `--flag`: a second value (`--studies a b`) or a single-dash flag (`-e qa`),
+// dropped just as silently. Returns null when nothing is wrong, and for an unknown
+// command, which has its own message.
+export function unknownFlagsMessage(
+    name: string,
+    given: string[],
+    stray: string[] = []
+): string | null {
     const command = findCommand(name)
-    const accepted = acceptedFlags(name)
-    if (!command || !accepted) return null
-    const unknown = given.filter(flag => !accepted.includes(flag))
-    if (unknown.length === 0) return null
+    if (!command) return null
     const documented = usageFlags(command)
+    const accepted = [...documented, ...(command.hiddenFlags ?? []), 'help']
+    const unknown = given.filter(flag => !accepted.includes(flag))
+    if (unknown.length === 0 && stray.length === 0) return null
     const takes = documented.length > 0 ? documented.map(flag => `--${flag}`).join(' ') : 'no flags'
-    const noun = unknown.length === 1 ? 'flag' : 'flags'
-    return (
-        `Unknown ${noun} for qar ${name}: ${unknown.map(flag => `--${flag}`).join(' ')}\n` +
-        `It takes: ${takes}\n` +
-        `Run \`qar ${name} --help\` for details. Nothing was run.`
-    )
+    const problems: string[] = []
+    if (unknown.length > 0) {
+        const noun = unknown.length === 1 ? 'flag' : 'flags'
+        problems.push(
+            `Unknown ${noun} for qar ${name}: ${unknown.map(flag => `--${flag}`).join(' ')}`
+        )
+    }
+    if (stray.length > 0) {
+        const noun = stray.length === 1 ? 'argument' : 'arguments'
+        problems.push(
+            `Unexpected ${noun} for qar ${name}: ${stray.join(' ')} ` +
+                '(each flag takes one value, and flags start with --)'
+        )
+    }
+    return [
+        ...problems,
+        `It takes: ${takes}`,
+        `Run \`qar ${name} --help\` for details. Nothing was run.`,
+    ].join('\n')
 }
 
 export function unknownCommandMessage(subcommand: string | undefined): string {

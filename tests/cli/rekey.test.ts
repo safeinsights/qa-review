@@ -67,7 +67,8 @@ describe('rekey', () => {
     // That silently encrypted a secret called "true" and printed success, which is
     // why the command rejects the flag outright.
     describe('set-secret arg parsing', () => {
-        const parse = (argv: string[]) => parseArgs(argv, { booleans: booleansFor('set-secret') })
+        const parse = (argv: string[]) =>
+            parseArgs(argv, { booleans: booleansFor('set-secret') }).opts
 
         it('rejects --key instead of writing a secret named "true"', async () => {
             const opts = parse(['--key', 'REVIEWER_EMAIL_DEMO', '--value', 'a@b.c'])

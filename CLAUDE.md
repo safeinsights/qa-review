@@ -91,6 +91,9 @@ from tinycld: 4-space, single quotes, no semicolons, 100-col). Don't hand-format
   by name), and refuses any other before running. So a new flag goes into `usage` or
   it cannot be passed. An unread flag used to be dropped silently, e.g.
   `session-login --env staging` logged in on whatever env the session was on.
+  It also refuses any token that is not a `--flag` or its value: no command takes a
+  positional argument, and `--studies a b` used to clean up `a`, drop `b` and report
+  success (`-e qa` was dropped the same way).
 - `src/engine/jira.ts` — Jira Cloud REST client used to post validation findings.
   See "Posting Jira comments with inline screenshots" in `src/engine/CLAUDE.md` for why this exists
   instead of the `jira-atlassian` MCP's `jira_add_comment`.

@@ -36,12 +36,12 @@ describe('--help parsing', () => {
     // The original bug: `help` was not a boolean, so `qar session --help` parsed
     // --help as a key awaiting a value and launched a real session instead.
     it('treats --help as a boolean flag, consuming no following token', () => {
-        const opts = parseArgs(['--help'], { booleans: ['help'] })
+        const { opts } = parseArgs(['--help'], { booleans: ['help'] })
         expect(opts.help).toBe('true')
     })
 
     it('does not swallow a following argument', () => {
-        const opts = parseArgs(['--help', '--env', 'qa'], { booleans: ['help'] })
+        const { opts } = parseArgs(['--help', '--env', 'qa'], { booleans: ['help'] })
         expect(opts.help).toBe('true')
         expect(opts.env).toBe('qa')
     })
@@ -78,6 +78,19 @@ describe('unknownFlagsMessage', () => {
         expect(unknownFlagsMessage('cleanup', ['nope'])).not.toContain('--cookie')
         expect(unknownFlagsMessage('set-secret', ['key'])).toBeNull()
         expect(unknownFlagsMessage('get-secret', ['key'])).toBeNull()
+    })
+
+    it('names stray arguments and refuses them', () => {
+        const message = unknownFlagsMessage('cleanup', ['env', 'studies'], ['b', '-e'])
+        expect(message).toMatch(/Unexpected arguments for qar cleanup: b -e/)
+        expect(message).toMatch(/Nothing was run/)
+        expect(message).not.toMatch(/Unknown flag/)
+    })
+
+    it('names unknown flags and strays together', () => {
+        const message = unknownFlagsMessage('cleanup', ['studys'], ['b']) ?? ''
+        expect(message).toMatch(/Unknown flag for qar cleanup: --studys/)
+        expect(message).toMatch(/Unexpected argument for qar cleanup: b/)
     })
 
     it('leaves an unknown command to unknownCommandMessage', () => {

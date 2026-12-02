@@ -6,18 +6,31 @@ import { commandNames } from '@/cli/help'
 
 describe('parseArgs', () => {
     it('parses --key value pairs', () => {
-        const out = parseArgs(['--suite', 'signin', '--env', 'pr839'], { booleans: [] })
+        const { opts: out } = parseArgs(['--suite', 'signin', '--env', 'pr839'], { booleans: [] })
         expect(out).toEqual({ suite: 'signin', env: 'pr839' })
     })
 
     it('treats known booleans as true with no value', () => {
-        const out = parseArgs(['--json', '--suite', 'signin'], { booleans: ['json'] })
+        const { opts: out } = parseArgs(['--json', '--suite', 'signin'], { booleans: ['json'] })
         expect(out).toEqual({ json: 'true', suite: 'signin' })
     })
 
-    it('ignores a leading positional (the subcommand is sliced off by caller)', () => {
-        const out = parseArgs(['--env', 'qa'], { booleans: [] })
-        expect(out.env).toBe('qa')
+    it('reports no strays when every token is a flag or its value', () => {
+        expect(parseArgs(['--env', 'qa', '--json'], { booleans: ['json'] }).stray).toEqual([])
+    })
+
+    // `--studies a b` used to clean up `a`, skip `b` and report success.
+    it('returns a second value and a single-dash flag as strays', () => {
+        const { opts, stray } = parseArgs(['--studies', 'a', 'b', '-e', 'qa'], { booleans: [] })
+        expect(opts).toEqual({ studies: 'a' })
+        expect(stray).toEqual(['b', '-e', 'qa'])
+    })
+
+    it('keeps a value that starts with a single dash as the value', () => {
+        expect(parseArgs(['--value', '-x'], { booleans: [] })).toEqual({
+            opts: { value: '-x' },
+            stray: [],
+        })
     })
 })
 
@@ -33,7 +46,7 @@ describe('booleansFor', () => {
     })
 
     it('keeps session-signin --password a value flag', () => {
-        const out = parseArgs(['--email', 'a@b.c', '--password', 'p@ssw0rd!'], {
+        const { opts: out } = parseArgs(['--email', 'a@b.c', '--password', 'p@ssw0rd!'], {
             booleans: booleansFor('session-signin'),
         })
         expect(out.password).toBe('p@ssw0rd!')
@@ -41,7 +54,7 @@ describe('booleansFor', () => {
     })
 
     it('keeps fix-account --password a valueless switch', () => {
-        const out = parseArgs(['--role', 'reviewer', '--password', '--yes'], {
+        const { opts: out } = parseArgs(['--role', 'reviewer', '--password', '--yes'], {
             booleans: booleansFor('fix-account'),
         })
         expect(out.password).toBe('true')
@@ -58,7 +71,7 @@ describe('booleansFor', () => {
 
     it('still treats --key as valueless on both secret commands', () => {
         for (const command of ['get-secret', 'set-secret']) {
-            const out = parseArgs(['--key', 'REVIEWER_PASSWORD_QA'], {
+            const { opts: out } = parseArgs(['--key', 'REVIEWER_PASSWORD_QA'], {
                 booleans: booleansFor(command),
             })
             expect(out.key).toBe('true')

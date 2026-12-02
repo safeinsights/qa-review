@@ -61,7 +61,7 @@ import { loadSettings } from '@/engine/settings'
 
 async function main() {
     const [subcommand, ...rest] = process.argv.slice(2)
-    const opts = parseArgs(rest, { booleans: booleansFor(subcommand) })
+    const { opts, stray } = parseArgs(rest, { booleans: booleansFor(subcommand) })
 
     if (!subcommand || subcommand === '--help' || subcommand === '-h' || subcommand === 'help') {
         console.log(topLevelHelp())
@@ -76,7 +76,7 @@ async function main() {
         console.log(text)
         return
     }
-    const flagError = unknownFlagsMessage(subcommand, Object.keys(opts))
+    const flagError = unknownFlagsMessage(subcommand, Object.keys(opts), stray)
     if (flagError) {
         console.error(flagError)
         process.exit(1)

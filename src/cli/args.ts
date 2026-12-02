@@ -50,19 +50,31 @@ export function booleansFor(command: string | undefined): string[] {
     return [...GLOBAL_BOOLEANS, ...(declared ?? [])]
 }
 
-// Minimal `--key value` / `--bool` parser. Returns a flat string map. Boolean
+export interface ParsedArgs {
+    opts: Record<string, string>
+    // Tokens that are neither a `--flag` nor its value. No qar command takes a
+    // positional argument, so the caller refuses them: skipping them meant
+    // `--studies a b` cleaned up `a` and reported success.
+    stray: string[]
+}
+
+// Minimal `--key value` / `--bool` parser. `opts` is a flat string map. Boolean
 // flags (listed in options.booleans) take no value and resolve to 'true'.
-export function parseArgs(argv: string[], options: ParseArgsOptions): Record<string, string> {
-    const out: Record<string, string> = {}
+export function parseArgs(argv: string[], options: ParseArgsOptions): ParsedArgs {
+    const opts: Record<string, string> = {}
+    const stray: string[] = []
     for (let i = 0; i < argv.length; i++) {
         const token = argv[i]
-        if (!token.startsWith('--')) continue
+        if (!token.startsWith('--')) {
+            stray.push(token)
+            continue
+        }
         const key = token.slice(2)
         if (options.booleans.includes(key)) {
-            out[key] = 'true'
+            opts[key] = 'true'
         } else {
-            out[key] = argv[++i] ?? ''
+            opts[key] = argv[++i] ?? ''
         }
     }
-    return out
+    return { opts, stray }
 }
