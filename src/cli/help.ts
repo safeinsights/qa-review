@@ -1,8 +1,12 @@
 interface CommandHelp {
     name: string
+    // Also the list of flags the command accepts: `qar` refuses any other (see unknownFlagsMessage).
     usage: string
     summary: string
     details?: string
+    // Accepted but left out of usage: a legacy alias, or a flag the command refuses by name
+    // with its own message.
+    hiddenFlags?: readonly string[]
 }
 
 // Every subcommand name, as a union of literals rather than `string`. Derived from
@@ -18,7 +22,7 @@ export type CommandName = (typeof COMMANDS)[number]['name']
 export const COMMANDS = [
     {
         name: 'run',
-        usage: 'qar run --suite <name> (--env <env> | --pr <n>) [--role <role>] [--data-org <slug>] [--headed] [--json]',
+        usage: 'qar run (--suite <name> | --suite-file <path.ts>) (--env <env> | --pr <n>) [--role <role>] [--data-org <slug>] [--headed] [--json] [--screencast] [--pause-before <steps>]',
         summary: 'Run a suite against an environment or a PR preview.',
         details:
             '--data-org picks the Data Partner a study suite proposes to (openstax, the default, or mars-u). Same as the QAR_DATA_ORG setting.',
@@ -32,6 +36,7 @@ export const COMMANDS = [
         name: 'cleanup',
         usage: 'qar cleanup (--env <env> | --pr <n>) (--token <jwt> | --token-file <path>) [--studies <ids>] [--users <ids>] [--invites <ids|emails>]',
         summary: 'Delete test studies/users and revoke open invites via the QA endpoints.',
+        hiddenFlags: ['cookie'],
         details: [
             'Needs an ADMIN Clerk session JWT (~60s life). --token-file keeps it out of the',
             'transcript; it takes a bare token or the JSON string evaluate_script saves.',
@@ -45,18 +50,18 @@ export const COMMANDS = [
     },
     {
         name: 'codegen',
-        usage: 'qar codegen [--url <url>]',
-        summary: "Open Playwright's codegen recorder.",
+        usage: 'qar codegen --trace <path.json> [--out <file.ts>]',
+        summary: 'Generate a suite file from a recorded action trace.',
     },
     { name: 'list', usage: 'qar list', summary: 'List available suites and their roles.' },
     {
         name: 'migrate',
-        usage: 'qar migrate',
+        usage: 'qar migrate [--from <path/.env>]',
         summary: 'Import a legacy .env into config/settings.local.json.',
     },
     {
         name: 'request-access',
-        usage: 'qar request-access --name "Your Name"',
+        usage: 'qar request-access [--name "Your Name"] [--email <addr>]',
         summary: 'Generate a local age identity and open a keyring PR.',
     },
     {
@@ -80,11 +85,13 @@ export const COMMANDS = [
         name: 'set-secret',
         usage: 'qar set-secret --name <VAR> --value <value>',
         summary: 'Encrypt one secret to every keyring recipient.',
+        hiddenFlags: ['key'],
     },
     {
         name: 'get-secret',
         usage: 'qar get-secret --name <VAR> [--force]',
         summary: 'Print one decrypted secret to stdout (the read half of set-secret).',
+        hiddenFlags: ['key'],
         details:
             'The var is named with --name, not --key: --key is listed valueless for this\n' +
             'command, so it cannot carry a var name. Passing it is an error, not an alias.\n\n' +
@@ -179,7 +186,7 @@ export const COMMANDS = [
     },
     {
         name: 'invite',
-        usage: 'qar invite (--role researcher|reviewer | --org <slug>) [--email <addr>] [--admin]',
+        usage: 'qar invite (--role researcher|reviewer | --org <slug>) [--env <env> | --pr <n>] [--email <addr>] [--admin]',
         summary: 'Mint an invite via the QA API. Prints {"inviteUrl","email",…}.',
         details:
             'Returns the invite URL directly — no inbox, no waiting on email. The invited ' +
@@ -209,7 +216,7 @@ export const COMMANDS = [
     },
     {
         name: 'jira-comment',
-        usage: 'qar jira-comment --issue <KEY> --body-file <path.md> [--images a.png,b.png] [--attach a.html,b.json] [--mention <accountId>]',
+        usage: 'qar jira-comment --issue <KEY> (--body-file <path.md> | --body <text>) [--images a.png,b.png] [--attach a.html,b.json] [--mention <accountId>]',
         summary: 'Post ONE Jira comment with screenshots embedded inline.',
         details:
             'Body is Markdown (headings, bold, lists, links). Use {{image:N}} to place an image ' +
@@ -463,16 +470,63 @@ export function topLevelHelp(): string {
     ].join('\n')
 }
 
+// Widened back to CommandHelp: `as const` on COMMANDS keeps the names as literals
+// (which is what CommandName needs), but it also drops `details` and `hiddenFlags`
+// from the entries that omit them, so the union has no such properties to read.
+const findCommand = (name: string): CommandHelp | undefined => COMMANDS.find(c => c.name === name)
+
 // `qar <command> --help` — usage line plus any caveats worth knowing before running.
 export function commandHelp(name: string): string | null {
-    // Widened back to CommandHelp: `as const` on COMMANDS keeps the names as literals
-    // (which is what CommandName needs), but it also drops `details` from the entries
-    // that omit it, so the union has no such property to read below.
-    const command: CommandHelp | undefined = COMMANDS.find(c => c.name === name)
+    const command = findCommand(name)
     if (!command) return null
     const parts = [command.summary, '', `Usage: ${command.usage}`]
     if (command.details) parts.push('', command.details)
     return parts.join('\n')
+}
+
+const usageFlags = (command: CommandHelp): string[] => [
+    ...new Set([...command.usage.matchAll(/--([a-z][a-z0-9-]*)/g)].map(m => m[1])),
+]
+
+// Every flag reaches its command as a key in a flat map, so a misspelt or misplaced
+// one (`--studys`, `session-login --env staging`) used to be dropped without a word
+// and the command ran without it. A command takes the flags its usage names, its
+// hiddenFlags and the global --help; reading them from usage keeps one list, so a
+// flag cannot work while --help leaves it out. `stray` is what parseArgs skipped as
+// not a `--flag`: a second value (`--studies a b`) or a single-dash flag (`-e qa`),
+// dropped just as silently. Returns null when nothing is wrong, and for an unknown
+// command, which has its own message.
+export function unknownFlagsMessage(
+    name: string,
+    given: string[],
+    stray: string[] = []
+): string | null {
+    const command = findCommand(name)
+    if (!command) return null
+    const documented = usageFlags(command)
+    const accepted = [...documented, ...(command.hiddenFlags ?? []), 'help']
+    const unknown = given.filter(flag => !accepted.includes(flag))
+    if (unknown.length === 0 && stray.length === 0) return null
+    const takes = documented.length > 0 ? documented.map(flag => `--${flag}`).join(' ') : 'no flags'
+    const problems: string[] = []
+    if (unknown.length > 0) {
+        const noun = unknown.length === 1 ? 'flag' : 'flags'
+        problems.push(
+            `Unknown ${noun} for qar ${name}: ${unknown.map(flag => `--${flag}`).join(' ')}`
+        )
+    }
+    if (stray.length > 0) {
+        const noun = stray.length === 1 ? 'argument' : 'arguments'
+        problems.push(
+            `Unexpected ${noun} for qar ${name}: ${stray.join(' ')} ` +
+                '(each flag takes one value, and flags start with --)'
+        )
+    }
+    return [
+        ...problems,
+        `It takes: ${takes}`,
+        `Run \`qar ${name} --help\` for details. Nothing was run.`,
+    ].join('\n')
 }
 
 export function unknownCommandMessage(subcommand: string | undefined): string {

@@ -78,20 +78,22 @@ describe('--key is valueless for get-secret and must not be reused', () => {
     const BOOLEANS = booleansFor('get-secret')
 
     it('swallows the var name if get-secret used --key', () => {
-        const opts = parseArgs(['--key', 'REVIEWER_RESULTS_PRIVATE_KEY_QA'], { booleans: BOOLEANS })
+        const { opts } = parseArgs(['--key', 'REVIEWER_RESULTS_PRIVATE_KEY_QA'], {
+            booleans: BOOLEANS,
+        })
         expect(opts.key).toBe('true')
         expect(opts.name).toBeUndefined()
     })
 
     it('parses --name as a value flag', () => {
-        const opts = parseArgs(['--name', 'REVIEWER_RESULTS_PRIVATE_KEY_QA'], {
+        const { opts } = parseArgs(['--name', 'REVIEWER_RESULTS_PRIVATE_KEY_QA'], {
             booleans: BOOLEANS,
         })
         expect(opts.name).toBe('REVIEWER_RESULTS_PRIVATE_KEY_QA')
     })
 
     it('treats --force as valueless, not swallowing a following flag', () => {
-        const opts = parseArgs(['--force', '--name', 'K'], { booleans: BOOLEANS })
+        const { opts } = parseArgs(['--force', '--name', 'K'], { booleans: BOOLEANS })
         expect(opts.force).toBe('true')
         expect(opts.name).toBe('K')
     })
