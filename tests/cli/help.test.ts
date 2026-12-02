@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { parseArgs } from '@/cli/args'
-import { commandHelp, commandNames, topLevelHelp, unknownCommandMessage } from '@/cli/help'
+import { booleansFor, parseArgs } from '@/cli/args'
+import {
+    commandHelp,
+    commandNames,
+    topLevelHelp,
+    unknownCommandMessage,
+    unknownFlagsMessage,
+} from '@/cli/help'
 
 describe('topLevelHelp', () => {
     it('lists every command with a summary', () => {
@@ -46,5 +52,49 @@ describe('unknownCommandMessage', () => {
         const text = unknownCommandMessage('bogus')
         expect(text).toContain('bogus')
         expect(text).toContain('qar --help')
+    })
+})
+
+describe('unknownFlagsMessage', () => {
+    it('names a misspelt flag and lists what the command takes', () => {
+        const message = unknownFlagsMessage('cleanup', ['env', 'studys'])
+        expect(message).toMatch(/Unknown flag for qar cleanup: --studys/)
+        expect(message).toContain('--studies')
+        expect(message).toMatch(/Nothing was run/)
+    })
+
+    // `session-login --env staging` logged in to whatever env the session was on.
+    it('refuses a flag the command does not read', () => {
+        expect(unknownFlagsMessage('session-login', ['role', 'env'])).toMatch(/--env/)
+    })
+
+    it('accepts every flag in usage, plus --help', () => {
+        expect(unknownFlagsMessage('cleanup', ['env', 'token-file', 'studies', 'help'])).toBeNull()
+    })
+
+    // Their own messages say why: --cookie is the legacy --token, --key is not --name.
+    it('accepts hidden flags so the command can answer them itself', () => {
+        expect(unknownFlagsMessage('cleanup', ['cookie'])).toBeNull()
+        expect(unknownFlagsMessage('cleanup', ['nope'])).not.toContain('--cookie')
+        expect(unknownFlagsMessage('set-secret', ['key'])).toBeNull()
+        expect(unknownFlagsMessage('get-secret', ['key'])).toBeNull()
+    })
+
+    it('leaves an unknown command to unknownCommandMessage', () => {
+        expect(unknownFlagsMessage('nope', ['anything'])).toBeNull()
+    })
+
+    // The GUI's Run button sends these; refusing one would break every GUI run.
+    it('accepts the flags the GUI run passes', () => {
+        const gui = ['json', 'suite', 'role', 'env', 'pr', 'pause-before', 'screencast']
+        expect(unknownFlagsMessage('run', gui)).toBeNull()
+        expect(unknownFlagsMessage('run', ['suite-file', 'data-org', 'headed'])).toBeNull()
+    })
+
+    // A valueless switch the parser knows but usage omits would parse and then be refused.
+    it('accepts every switch a command declares', () => {
+        for (const name of commandNames()) {
+            expect(unknownFlagsMessage(name, booleansFor(name)), name).toBeNull()
+        }
     })
 })

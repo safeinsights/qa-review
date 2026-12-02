@@ -56,7 +56,7 @@ import { studyStateCommand } from '@/cli/commands/study-state'
 import { syncCommand } from '@/cli/commands/sync'
 import { totpCommand } from '@/cli/commands/totp'
 import { verdictPostedCommand } from '@/cli/commands/verdict'
-import { commandHelp, topLevelHelp, unknownCommandMessage } from '@/cli/help'
+import { commandHelp, topLevelHelp, unknownCommandMessage, unknownFlagsMessage } from '@/cli/help'
 import { loadSettings } from '@/engine/settings'
 
 async function main() {
@@ -75,6 +75,11 @@ async function main() {
         }
         console.log(text)
         return
+    }
+    const flagError = unknownFlagsMessage(subcommand, Object.keys(opts))
+    if (flagError) {
+        console.error(flagError)
+        process.exit(1)
     }
     // `list` and `codegen` don't touch credentials; the rest resolve config from
     // the layered settings files (replacing the old dotenv-loaded .env).
