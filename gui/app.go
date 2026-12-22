@@ -2190,6 +2190,8 @@ type DoctorCheck struct {
 	Detail string `json:"detail"` // version / "authenticated" on success; the error on failure
 	Hint   string `json:"hint"`   // remediation shown when !OK
 	DocURL string `json:"docURL"` // download/install page for the tool, shown as a link when !OK
+	// DocLabel is the link text for DocURL. Empty means the UI's default install wording.
+	DocLabel string `json:"docLabel"`
 	// Advisory rows are shown but never counted as failing: suite runs do not need
 	// them, so they must not reopen the auto-Doctor modal on every launch.
 	Advisory bool `json:"advisory"`
@@ -2757,16 +2759,16 @@ func jiraCheck(cfg JiraCfg) DoctorCheck {
 	// network call to say so, and name the specific field that's absent.
 	switch {
 	case cfg.Username == "" && cfg.Token == "":
-		return DoctorCheck{Name: name, OK: false, Detail: "not configured (no email or API token)", Hint: settingsHint, DocURL: jiraTokenDocURL}
+		return DoctorCheck{Name: name, OK: false, Detail: "not configured (no email or API token)", Hint: settingsHint, DocURL: jiraTokenDocURL, DocLabel: jiraTokenDocLabel}
 	case cfg.Username == "":
 		return DoctorCheck{Name: name, OK: false, Detail: "no JIRA_USERNAME (your Atlassian account email)", Hint: settingsHint}
 	case cfg.Token == "":
-		return DoctorCheck{Name: name, OK: false, Detail: "no JIRA_API_TOKEN", Hint: settingsHint, DocURL: jiraTokenDocURL}
+		return DoctorCheck{Name: name, OK: false, Detail: "no JIRA_API_TOKEN", Hint: settingsHint, DocURL: jiraTokenDocURL, DocLabel: jiraTokenDocLabel}
 	}
 
 	who, err := jiraWhoAmI(cfg)
 	if err != nil {
-		return DoctorCheck{Name: name, OK: false, Detail: err.Error(), Hint: settingsHint, DocURL: jiraTokenDocURL}
+		return DoctorCheck{Name: name, OK: false, Detail: err.Error(), Hint: settingsHint, DocURL: jiraTokenDocURL, DocLabel: jiraTokenDocLabel}
 	}
 
 	// Authenticating only proves the credentials name a real account. A validation
@@ -3144,7 +3146,10 @@ func probeFigmaSeat(server string) DoctorCheck {
 	return check
 }
 
-const jiraTokenDocURL = "https://id.atlassian.com/manage-profile/security/api-tokens"
+const (
+	jiraTokenDocURL   = "https://id.atlassian.com/manage-profile/security/api-tokens"
+	jiraTokenDocLabel = "Create an API token"
+)
 
 // Mirrors the engine's fallback in src/engine/jira.ts, so the doctor probes the same
 // host `qar jira-comment` will post to when JIRA_URL is unset.

@@ -40,6 +40,7 @@ export interface DoctorCheck {
     detail: string
     hint: string
     docURL: string
+    docLabel: string // link text for docURL; empty means the default install wording
     advisory: boolean
 }
 
