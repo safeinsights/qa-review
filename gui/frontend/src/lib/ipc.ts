@@ -205,6 +205,17 @@ export async function runProcess(program: string, args: string[], cwd: string): 
     await app().RunProcess(program, args, cwd)
 }
 
+// Wails refuses a URL holding any of these, and only logs it on the Go side, so the
+// click would do nothing. encodeURIComponent is no help: it leaves ( ) ~ ! * as they are.
+const WAILS_REFUSED_CHARS = /[;|`$\\<>*{}[\]()~!\s]/g
+
+function encodeForWails(url: string): string {
+    return url.replace(
+        WAILS_REFUSED_CHARS,
+        c => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`
+    )
+}
+
 // Open a URL in the user's real browser (via the Wails runtime), not the webview.
 // Links in the UI reach this through externalLinks.ts, terminal links directly. The
 // Wails runtime is injected on the window; fall back to window.open if it (or the
@@ -213,7 +224,7 @@ export function openExternal(url: string): void {
     const open = window.runtime?.BrowserOpenURL
     if (typeof open === 'function') {
         try {
-            open(url)
+            open(encodeForWails(url))
             return
         } catch {
             /* fall through to window.open */

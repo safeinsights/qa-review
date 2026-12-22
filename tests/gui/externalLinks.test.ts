@@ -45,6 +45,22 @@ describe('handleLinkClick', () => {
         }
     )
 
+    // Wails drops a URL holding any of these characters without an error in the UI.
+    it.each([
+        [
+            'https://github.com/a/b/blob/main/app/[orgSlug]/(auth)/page.tsx',
+            'https://github.com/a/b/blob/main/app/%5BorgSlug%5D/%28auth%29/page.tsx',
+        ],
+        [
+            'https://example.com/~qa/a%20b?q=$1;2*!',
+            'https://example.com/%7Eqa/a%20b?q=%241%3B2%2A%21',
+        ],
+        ['https://example.com/a?x=1&y=2#z', 'https://example.com/a?x=1&y=2#z'],
+    ])('hands %s to Wails in a form it accepts', (href, opened) => {
+        click(linkTarget(href))
+        expect(openInBrowser.mock.calls).toEqual([[opened]])
+    })
+
     it.each(['notes.md', '/other', 'file:///etc/hosts'])(
         'neither navigates to nor opens %s',
         href => {
