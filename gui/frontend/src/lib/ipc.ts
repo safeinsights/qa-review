@@ -205,7 +205,7 @@ export async function runProcess(program: string, args: string[], cwd: string): 
 }
 
 // Open a URL in the user's real browser (via the Wails runtime), not the webview.
-// Used by the embedded terminal so clicking a link in claude's output works. The
+// Links in the UI reach this through externalLinks.ts, terminal links directly. The
 // Wails runtime is injected on the window; fall back to window.open if it (or the
 // method) isn't present, and never throw so a click can't silently break.
 export function openExternal(url: string): void {
