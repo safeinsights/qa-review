@@ -4,10 +4,13 @@ import { createRoot } from 'react-dom/client'
 import '@mantine/core/styles.css'
 import './editorial.css'
 import { App } from './App'
+import { installExternalLinks } from './lib/externalLinks'
 import { editorialTheme } from './theme'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('root element not found')
+
+installExternalLinks()
 
 createRoot(root).render(
     <React.StrictMode>

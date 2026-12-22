@@ -886,6 +886,26 @@ func TestJiraCheckRejectsBadToken(t *testing.T) {
 	}
 }
 
+// The token page has nothing to download, so its link must not carry the install
+// wording the tool rows use. Every branch that links there has to say so.
+func TestJiraCheckLabelsTokenLink(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		cfg  JiraCfg
+	}{
+		{"nothing configured", JiraCfg{}},
+		{"no token", JiraCfg{Username: "qa@example.com"}},
+		{"cannot authenticate", JiraCfg{URL: "http://127.0.0.1:1", Username: "qa@example.com", Token: "tok"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := jiraCheck(tc.cfg)
+			if got.DocURL != jiraTokenDocURL || got.DocLabel != jiraTokenDocLabel {
+				t.Fatalf("link = %q (%q), want %q (%q)", got.DocLabel, got.DocURL, jiraTokenDocLabel, jiraTokenDocURL)
+			}
+		})
+	}
+}
+
 // An unreachable host must fail as a connectivity problem, not hang or panic.
 func TestJiraCheckUnreachable(t *testing.T) {
 	got := jiraCheck(JiraCfg{URL: "http://127.0.0.1:1", Username: "qa@example.com", Token: "tok"})

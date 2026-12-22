@@ -54,6 +54,7 @@ export function doctorFailingCount(checks: DoctorCheck[] | null): number {
 }
 
 function CheckRow({ check }: { check: DoctorCheck }) {
+    const docLabel = check.docLabel || 'Download & install instructions'
     return (
         <div
             style={{
@@ -91,7 +92,7 @@ function CheckRow({ check }: { check: DoctorCheck }) {
                     <div style={{ fontSize: 12, marginTop: 2 }}>
                         ↓{' '}
                         <Anchor href={check.docURL} target="_blank" style={{ fontSize: 12 }}>
-                            Download &amp; install instructions
+                            {docLabel}
                         </Anchor>
                     </div>
                 ) : null}
